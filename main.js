@@ -69,8 +69,17 @@ const diagrams = {
       'zh-CN': '风险感知的 eVTOL 路径规划框架：先验地图、实时观测和本体感知输入 MOSSAC 策略，在城市仿真环境中评估潜在风险、静态风险与动态风险。'
     },
     steps: [
+      ['Prior map', '先验地图', [29, 69, 598, 263]],
+      ['Real-time observations', '实时观测', [29, 340, 598, 263]],
+      ['Proprioception', '本体感知', [29, 612, 598, 259]],
       ['Multimodal perception', '多模态感知', [29, 24, 599, 849]],
-      ['Planning and risk assessment', '规划与风险评估', [645, 24, 1187, 849]]
+      ['Policy learning & planning (MOSSAC)', '策略学习与规划（MOSSAC 算法）', [648, 70, 564, 390]],
+      ['Urban simulation', '城市环境仿真', [648, 463, 564, 409]],
+      ['Multidimensional risk assessment', '多维风险评估', [1226, 24, 606, 849]],
+      ['Potential risk', '潜在风险', [1230, 71, 598, 279]],
+      ['Static risk', '静态风险', [1230, 329, 598, 285]],
+      ['Dynamic risk', '动态风险', [1194, 593, 634, 279]],
+      ['Risk feedback to the planner', '风险奖励反馈至规划器', [648, 70, 564, 390]]
     ]
   },
   fusionDqn: {

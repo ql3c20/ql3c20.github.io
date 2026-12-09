@@ -59,13 +59,15 @@ small { color:var(--muted) }
 .is-video video { object-fit:cover }
 .is-figure { aspect-ratio:auto }
 .is-figure button[aria-haspopup] {
-  display:grid; place-items:center; height:auto; aspect-ratio:16/10;
+  position:relative; display:block; width:100%; height:auto; aspect-ratio:16/10; overflow:hidden;
   background:#fff; border-radius:6px 6px 0 0
 }
-[data-diagram=mossac] button[aria-haspopup] { aspect-ratio:1 }
 [data-diagram=mossac] { --method-ratio:1856/900 }
 [data-diagram=fusionDqn] { --method-ratio:2231/929 }
-.method-frame { position:relative; display:block; width:100%; aspect-ratio:var(--method-ratio); overflow:hidden }
+.method-frame {
+  position:absolute; left:0; right:0; top:50%; width:100%; aspect-ratio:var(--method-ratio);
+  transform:translateY(-50%); overflow:hidden
+}
 .method-artwork {
   position:absolute; width:calc(var(--zoom,1) * 100%);
   left:calc(50% + var(--pan-x,0%)); top:calc(50% + var(--pan-y,0%));
@@ -73,7 +75,7 @@ small { color:var(--muted) }
 }
 .method-frame img { height:auto }
 .paper-media .method-frame[hidden],.paper-media .method-result[hidden] { display:none }
-.method-result { object-fit:contain; min-height:0 }
+.method-result { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff }
 .method-focus {
   position:absolute; opacity:0; pointer-events:none;
   box-shadow:0 0 0 400px rgb(17 29 42 / 24%);
