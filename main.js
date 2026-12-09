@@ -248,6 +248,17 @@ document.querySelectorAll('.paper-media button[aria-haspopup]').forEach(button =
     if (media instanceof HTMLVideoElement && !motion.matches) media.play().catch(() => {});
   });
 });
+const rollout = document.querySelector('#evtol-rollout');
+rollout.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  opener = rollout;
+  caption.textContent = rollout.innerText.trim();
+  const player = document.querySelector('#evtol-rollout-player');
+  view.replaceChildren(player.content.cloneNode(true));
+  dialog.showModal();
+  syncPlayback();
+});
 document.querySelector('#close-lightbox').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
   if (event.target !== dialog) return;
