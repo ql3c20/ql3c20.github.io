@@ -98,7 +98,7 @@ const diagrams = {
   }
 };
 const walkthroughs = new Map(Array.from(document.querySelectorAll('[data-diagram]'), figure => [
-  figure.querySelector('button'), createWalkthrough(figure)
+  figure.querySelector('button[aria-haspopup]'), createWalkthrough(figure)
 ]));
 let opener;
 
@@ -106,24 +106,35 @@ function createWalkthrough(figure) {
   const frame = figure.querySelector('.method-frame');
   const focus = figure.querySelector('.method-focus');
   const image = frame.querySelector('img');
-  const labels = figure.querySelectorAll('.method-caption span');
-  const overview = Array.from(labels, label => label.textContent);
+  const labels = figure.querySelectorAll('.method-label > span');
+  const overview = {labels: Array.from(labels, label => label.textContent)};
   const {steps} = diagrams[figure.dataset.diagram];
+  const results = Array.from(figure.querySelectorAll('.method-result'), result => ({
+    labels: [result.dataset.labelEn, result.dataset.labelZh],
+    image: result
+  }));
+  const scenes = [overview, ...steps.map(([en, zh, region]) => ({labels: [en, zh], region})), ...results];
   const imageWidth = Number(image.getAttribute('width'));
   const imageHeight = Number(image.getAttribute('height'));
   image.addEventListener('load', syncPlayback, {once: true});
   let timer;
-  let nextStep = 0;
+  let current = 0;
+  let manual = false;
+  let preloaded = false;
 
-  function show(step) {
-    frame.classList.toggle('is-focused', Boolean(step));
-    labels.forEach((label, index) => { label.textContent = step ? step[index] : overview[index]; });
-    if (!step) {
+  function show(index) {
+    current = index;
+    const scene = scenes[index];
+    labels.forEach((label, i) => { label.textContent = scene.labels[i]; });
+    frame.hidden = Boolean(scene.image);
+    for (const result of results) result.image.hidden = result !== scene;
+    frame.classList.toggle('is-focused', Boolean(scene.region));
+    if (!scene.region) {
       frame.removeAttribute('style');
       return;
     }
 
-    const [left, top, width, height] = step[2];
+    const [left, top, width, height] = scene.region;
     const {clientWidth, clientHeight} = frame.parentElement;
     const zoom = Math.min(3.4, 0.94 * imageWidth / Math.max(width, height * clientWidth / clientHeight));
     const percent = value => `${value * 100}%`;
@@ -135,28 +146,39 @@ function createWalkthrough(figure) {
   }
 
   function advance() {
-    if (nextStep === steps.length) {
-      show(null);
-      nextStep = 0;
-      timer = setTimeout(advance, 1800);
-      return;
-    }
-    const step = steps[nextStep++];
-    show(step);
-    timer = setTimeout(advance, step ? 1900 : 850);
+    show((current + 1) % scenes.length);
+    const duration = scenes[current].image ? 4800 : 1550;
+    timer = setTimeout(advance, duration);
   }
 
-  return playing => {
-    playing = playing && image.naturalWidth > 0;
-    if (playing === (timer !== undefined)) return;
+  figure.querySelectorAll('.method-step').forEach(control => {
+    control.addEventListener('click', () => {
+      manual = true;
+      clearTimeout(timer);
+      timer = undefined;
+      figure.classList.remove('is-guided');
+      const direction = Number(control.dataset.direction);
+      show((current + direction + scenes.length) % scenes.length);
+    });
+  });
+
+  return (playing, onScreen) => {
+    if (onScreen && !preloaded) {
+      preloaded = true;
+      for (const result of results) result.image.loading = 'eager';
+    }
+    if (!onScreen) {
+      manual = false;
+      if (current !== 0) show(0);
+    }
+    playing = playing && !manual && image.naturalWidth > 0;
     figure.classList.toggle('is-guided', playing);
+    if (playing === (timer !== undefined)) return;
     if (playing) {
-      timer = setTimeout(advance, 1100);
+      timer = setTimeout(advance, current === 0 ? 1100 : 1550);
     } else {
       clearTimeout(timer);
       timer = undefined;
-      nextStep = 0;
-      show(null);
     }
   };
 }
@@ -171,7 +193,8 @@ function syncPlayback() {
     }
   }
   for (const [button, setPlaying] of walkthroughs) {
-    setPlaying(canPlay && visible.has(button));
+    const onScreen = visible.has(button);
+    setPlaying(canPlay && onScreen, onScreen);
   }
 }
 
@@ -187,35 +210,34 @@ if ('IntersectionObserver' in window) {
   walkthroughs.forEach((_, button) => observer.observe(button));
 } else {
   previews.forEach(video => visible.add(video));
+  walkthroughs.forEach((_, button) => visible.add(button));
   syncPlayback();
 }
 motion.addEventListener('change', syncPlayback);
 document.addEventListener('visibilitychange', syncPlayback);
 
-document.querySelectorAll('.paper-media button, .result-card button').forEach(button => {
+document.querySelectorAll('.paper-media button[aria-haspopup]').forEach(button => {
   button.addEventListener('click', () => {
     opener = button;
     const figure = button.closest('figure');
-    const media = button.querySelector('video, img').cloneNode(true);
-    const diagram = figure.dataset.diagram ? diagrams[figure.dataset.diagram] : null;
-    const resultCaption = root.lang === 'zh-CN' ? button.dataset.captionZh : button.dataset.captionEn;
-    const fallbackCaption = figure.querySelector(`figcaption span[lang="${root.lang}"]`)?.textContent.trim();
+    const result = button.querySelector('.method-result:not([hidden])');
+    const media = (result || button.querySelector('video, img')).cloneNode(true);
+    const diagram = diagrams[figure.dataset.diagram];
+    caption.textContent = button.closest('.paper').querySelector('h4').innerText;
     if (media instanceof HTMLVideoElement) {
-      caption.textContent = button.closest('.paper').querySelector('h4').innerText;
       media.controls = true;
       media.muted = true;
       media.loop = false;
     } else {
       media.loading = 'eager';
-      if (diagram) {
-        caption.textContent = button.closest('.paper').querySelector('h4').innerText;
-        media.alt = diagram.alt[root.lang];
-      } else {
-        caption.textContent = resultCaption || fallbackCaption || button.closest('.paper').querySelector('h4').innerText;
+      if (result) {
+        caption.textContent = root.lang === 'zh-CN' ? result.dataset.captionZh : result.dataset.captionEn;
         media.alt = caption.textContent;
+      } else {
+        media.alt = diagram.alt[root.lang];
       }
     }
-    const minWidth = Number(button.dataset.minWidth);
+    const minWidth = Number(result?.dataset.minWidth);
     view.classList.toggle('is-wide', minWidth > 0);
     if (minWidth > 0) view.style.setProperty('--min-view-width', `${minWidth}px`);
     else view.style.removeProperty('--min-view-width');
