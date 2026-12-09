@@ -63,9 +63,13 @@ small { color:var(--muted) }
   background:#fff; border-radius:6px 6px 0 0
 }
 [data-diagram=mossac] button[aria-haspopup] { aspect-ratio:1 }
-.method-frame {
-  position:relative; display:block; width:100%; overflow:hidden;
-  transform:translate(var(--pan-x,0),var(--pan-y,0)) scale(var(--zoom,1))
+[data-diagram=mossac] { --method-ratio:1856/900 }
+[data-diagram=fusionDqn] { --method-ratio:2231/929 }
+.method-frame { position:relative; display:block; width:100%; aspect-ratio:var(--method-ratio); overflow:hidden }
+.method-artwork {
+  position:absolute; width:calc(var(--zoom,1) * 100%);
+  left:calc(50% + var(--pan-x,0%)); top:calc(50% + var(--pan-y,0%));
+  transform:translate(-50%,-50%)
 }
 .method-frame img { height:auto }
 .paper-media .method-frame[hidden],.paper-media .method-result[hidden] { display:none }
@@ -75,7 +79,7 @@ small { color:var(--muted) }
   box-shadow:0 0 0 400px rgb(17 29 42 / 24%);
   outline:1px solid rgb(30 77 123 / 40%)
 }
-.is-guided .method-frame { transition:transform 540ms ease-in-out }
+.is-guided .method-artwork { transition:width 540ms ease-in-out,left 540ms ease-in-out,top 540ms ease-in-out }
 .is-guided .method-focus { transition:inset 540ms ease-in-out,opacity 220ms ease-out }
 .method-frame.is-focused .method-focus { opacity:1 }
 .method-caption {
@@ -117,6 +121,6 @@ footer { border:0; font-size:14px }
   .news li,.honors li,dl>div { grid-template-columns:80px 1fr; gap:8px } dt { font-size:11px } .closing { align-items:start; flex-direction:column }
 }
 @media(prefers-reduced-motion:reduce){ *,*::before,*::after { animation:none!important; transition:none!important } }
-@media print { :root,:root[data-theme=dark] { --bg:white; --surface:white; --muted:#555; color-scheme:light; --ink:black; --ink-2:#333; --accent:#222; --rule:#ccc} header,.skip,.tools,#lightbox,#toast,.method-focus,.method-caption { display:none } main { width:100% } section { padding:12px 0 } .paper,dl>div { break-inside:avoid } .method-frame { transform:none } }
+@media print { :root,:root[data-theme=dark] { --bg:white; --surface:white; --muted:#555; color-scheme:light; --ink:black; --ink-2:#333; --accent:#222; --rule:#ccc} header,.skip,.tools,#lightbox,#toast,.method-focus,.method-caption { display:none } main { width:100% } section { padding:12px 0 } .paper,dl>div { break-inside:avoid } .method-artwork { width:100%; left:50%; top:50% } }
 
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0 }
