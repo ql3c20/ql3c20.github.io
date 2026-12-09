@@ -60,7 +60,7 @@ const view = document.querySelector('#media-view');
 const caption = document.querySelector('#media-caption');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const visible = new Set();
-const previews = document.querySelectorAll('.paper-media video');
+const previews = document.querySelectorAll('.paper-media.is-video video');
 // The focus rectangles use [left, top, width, height] in each original PNG.
 const diagrams = {
   mossac: {
@@ -69,17 +69,8 @@ const diagrams = {
       'zh-CN': '风险感知的 eVTOL 路径规划框架：先验地图、实时观测和本体感知输入 MOSSAC 策略，在城市仿真环境中评估潜在风险、静态风险与动态风险。'
     },
     steps: [
-      ['Prior map', '先验地图', [29, 69, 598, 263]],
-      ['Real-time observations', '实时观测', [29, 340, 598, 263]],
-      ['Proprioception', '本体感知', [29, 612, 598, 259]],
       ['Multimodal perception', '多模态感知', [29, 24, 599, 849]],
-      ['Policy learning & planning (MOSSAC)', '策略学习与规划（MOSSAC 算法）', [648, 70, 564, 390]],
-      ['Urban simulation', '城市环境仿真', [648, 463, 564, 409]],
-      ['Multidimensional risk assessment', '多维风险评估', [1226, 24, 606, 849]],
-      ['Potential risk', '潜在风险', [1230, 71, 598, 279]],
-      ['Static risk', '静态风险', [1230, 329, 598, 285]],
-      ['Dynamic risk', '动态风险', [1194, 593, 634, 279]],
-      ['Risk feedback to the planner', '风险奖励反馈至规划器', [648, 70, 564, 390]]
+      ['Planning and risk assessment', '规划与风险评估', [645, 24, 1187, 849]]
     ]
   },
   fusionDqn: {
@@ -109,9 +100,9 @@ function createWalkthrough(figure) {
   const labels = figure.querySelectorAll('.method-label > span');
   const overview = {labels: Array.from(labels, label => label.textContent)};
   const {steps} = diagrams[figure.dataset.diagram];
-  const results = Array.from(figure.querySelectorAll('.method-result'), result => ({
-    labels: [result.dataset.labelEn, result.dataset.labelZh],
-    image: result
+  const results = Array.from(figure.querySelectorAll('.method-result'), media => ({
+    labels: [media.dataset.labelEn, media.dataset.labelZh],
+    media
   }));
   const scenes = [overview, ...steps.map(([en, zh, region]) => ({labels: [en, zh], region})), ...results];
   const imageWidth = Number(image.getAttribute('width'));
@@ -121,13 +112,19 @@ function createWalkthrough(figure) {
   let current = 0;
   let manual = false;
   let preloaded = false;
+  let running = false;
 
   function show(index) {
+    const previous = scenes[current].media;
+    if (previous instanceof HTMLVideoElement) {
+      previous.pause();
+      if (previous.readyState) previous.currentTime = 0;
+    }
     current = index;
     const scene = scenes[index];
     labels.forEach((label, i) => { label.textContent = scene.labels[i]; });
-    frame.hidden = Boolean(scene.image);
-    for (const result of results) result.image.hidden = result !== scene;
+    frame.hidden = Boolean(scene.media);
+    for (const result of results) result.media.hidden = result !== scene;
     frame.classList.toggle('is-focused', Boolean(scene.region));
     if (!scene.region) {
       frame.removeAttribute('style');
@@ -146,17 +143,44 @@ function createWalkthrough(figure) {
   }
 
   function advance() {
+    clearTimeout(timer);
     show((current + 1) % scenes.length);
-    const duration = scenes[current].image ? 4800 : 1550;
-    timer = setTimeout(advance, duration);
+    playCurrentScene();
+  }
+
+  function playCurrentScene() {
+    const {media} = scenes[current];
+    if (media instanceof HTMLVideoElement) {
+      media.play().catch(() => {
+        if (running && media === scenes[current].media && media.paused) {
+          timer = setTimeout(advance, 4800);
+        }
+      });
+    } else {
+      timer = setTimeout(advance, media ? 4800 : 1550);
+    }
+  }
+
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    figure.classList.remove('is-guided');
+    const {media} = scenes[current];
+    if (media instanceof HTMLVideoElement) media.pause();
+  }
+
+  for (const {media} of results) {
+    if (media instanceof HTMLVideoElement) {
+      media.addEventListener('ended', () => {
+        if (running && media === scenes[current].media) advance();
+      });
+    }
   }
 
   figure.querySelectorAll('.method-step').forEach(control => {
     control.addEventListener('click', () => {
       manual = true;
-      clearTimeout(timer);
-      timer = undefined;
-      figure.classList.remove('is-guided');
+      stop();
       const direction = Number(control.dataset.direction);
       show((current + direction + scenes.length) % scenes.length);
     });
@@ -165,20 +189,23 @@ function createWalkthrough(figure) {
   return (playing, onScreen) => {
     if (onScreen && !preloaded) {
       preloaded = true;
-      for (const result of results) result.image.loading = 'eager';
+      for (const {media} of results) {
+        if (media instanceof HTMLVideoElement) media.preload = 'auto';
+        else media.loading = 'eager';
+      }
     }
     if (!onScreen) {
       manual = false;
       if (current !== 0) show(0);
     }
     playing = playing && !manual && image.naturalWidth > 0;
-    figure.classList.toggle('is-guided', playing);
-    if (playing === (timer !== undefined)) return;
+    if (playing === running) return;
     if (playing) {
-      timer = setTimeout(advance, current === 0 ? 1100 : 1550);
+      running = true;
+      figure.classList.add('is-guided');
+      playCurrentScene();
     } else {
-      clearTimeout(timer);
-      timer = undefined;
+      stop();
     }
   };
 }
@@ -223,19 +250,16 @@ document.querySelectorAll('.paper-media button[aria-haspopup]').forEach(button =
     const result = button.querySelector('.method-result:not([hidden])');
     const media = (result || button.querySelector('video, img')).cloneNode(true);
     const diagram = diagrams[figure.dataset.diagram];
-    caption.textContent = button.closest('.paper').querySelector('h4').innerText;
+    caption.textContent = result
+      ? (root.lang === 'zh-CN' ? result.dataset.captionZh : result.dataset.captionEn)
+      : button.closest('.paper').querySelector('h4').innerText;
     if (media instanceof HTMLVideoElement) {
       media.controls = true;
       media.muted = true;
       media.loop = false;
     } else {
       media.loading = 'eager';
-      if (result) {
-        caption.textContent = root.lang === 'zh-CN' ? result.dataset.captionZh : result.dataset.captionEn;
-        media.alt = caption.textContent;
-      } else {
-        media.alt = diagram.alt[root.lang];
-      }
+      media.alt = result ? caption.textContent : diagram.alt[root.lang];
     }
     const minWidth = Number(result?.dataset.minWidth);
     view.classList.toggle('is-wide', minWidth > 0);
@@ -247,17 +271,6 @@ document.querySelectorAll('.paper-media button[aria-haspopup]').forEach(button =
     syncPlayback();
     if (media instanceof HTMLVideoElement && !motion.matches) media.play().catch(() => {});
   });
-});
-const rollout = document.querySelector('#evtol-rollout');
-rollout.addEventListener('click', event => {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  opener = rollout;
-  caption.textContent = rollout.innerText.trim();
-  const player = document.querySelector('#evtol-rollout-player');
-  view.replaceChildren(player.content.cloneNode(true));
-  dialog.showModal();
-  syncPlayback();
 });
 document.querySelector('#close-lightbox').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
